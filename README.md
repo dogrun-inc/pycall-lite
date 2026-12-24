@@ -403,6 +403,38 @@ Numpy.asarray([[1, 2]]).to_a               # => [[1, 2]]
   provided by this WebAssembly setup. It raises an error when that dependency is unavailable;
   use `to_a` for Ruby values.
 
+## pandas
+
+Load the Pyodide pandas package, then use the embedded `require "pandas"` interface
+with the [pandas.rb](https://github.com/red-data-tools/pandas.rb) calling style.
+
+```javascript
+await pyodide.loadPackage("pandas");
+setupPyCall(vm, pyodide);
+pyodide.FS.writeFile("/scores.csv", "team,score\nred,2\nred,4\nblue,8\n");
+vm.eval(`
+  require "pandas"
+  df = Pandas.read_csv("/scores.csv")
+  stats = df.groupby(:team)[:score].describe
+  puts stats.loc[:red, :mean]  # => 3
+`);
+```
+
+```ruby
+df = Pandas::DataFrame.new({team: ["red", "blue"], score: [2, 8]})
+df[[:score, :team]]             # => Pandas::DataFrame
+df.loc[0, :score] = 4           # Update the DataFrame directly
+df.iloc[0..1, 1].to_a           # => [4, 8]
+df.index.to_a                   # => [0, 1]
+Pandas::Series.new([2, 8]).to_a  # => [2, 8]
+```
+
+CSV paths refer to Pyodide's filesystem. Use `loc` for labels and `iloc` for positions.
+Label ranges include both endpoints in keeping with pandas. Positional ranges use
+Ruby's inclusive `..` and exclusive `...` endpoints. Following pandas 3, selecting
+a row by a single integer position in `df.iloc[0, [1, 0]]` returns a Series.
+`Pandas::VERSION` reports the loaded Python pandas version.
+
 ## Tests
 
 JavaScript side:
