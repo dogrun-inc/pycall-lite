@@ -91,7 +91,13 @@ module PyCall
         end
 
         mapped_class = python_type_mapping_for(py_obj)
-        mapped_class ? mapped_class.new(py_obj) : PyCall::PyObject.new(py_obj)
+        return mapped_class.new(py_obj) if mapped_class
+
+        @python_wrappers&.each do |wrapper|
+          wrapped = wrapper.call(py_obj)
+          return wrapped if wrapped
+        end
+        PyCall::PyObject.new(py_obj)
       else
         py_obj
       end
@@ -149,6 +155,10 @@ module PyCall
   def self.register_python_type_mapping(python_type_name, ruby_class)
     @python_type_mappings ||= {}
     @python_type_mappings[python_type_name.to_s] = ruby_class
+  end
+
+  def self.register_python_wrapper(&wrapper)
+    (@python_wrappers ||= []) << wrapper
   end
 
   def self.python_type_mapping_for(obj)
