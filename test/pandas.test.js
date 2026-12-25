@@ -107,4 +107,74 @@ describe("pandas Ruby interface", () => {
       end
     `);
   });
+
+  it("dispatches attribute setters without treating unsupported operators as setters", () => {
+    assertRuby(`
+      series = Pandas::Series.new([1, 2])
+      assigned = series.public_send(:name=, :points)
+      groups = Pandas::DataFrame.new({team: ["red"], score: [2]}).groupby(:team)
+      builtins = PyCall.import_module("builtins")
+
+      operators_rejected = { :>= => ">", :<= => "<" }.all? do |operator, attribute|
+        begin
+          groups.public_send(operator, 2)
+          false
+        rescue PyCall::PythonError => error
+          error.message.include?("AttributeError") && !builtins.hasattr(groups, attribute)
+        end
+      end
+
+      assigned.equal?(:points) && series.name == "points" && operators_rejected
+    `);
+  });
+
+  it("returns boolean Series for all six element-wise comparison operators", () => {
+    assertRuby(`
+      series = Pandas::Series.new([1, 2, 3], index: [:a, :b, :c])
+      expected = {
+        :== => [false, true, false], :!= => [true, false, true],
+        :< => [true, false, false], :<= => [true, true, false],
+        :> => [false, false, true], :>= => [false, true, true]
+      }
+
+      expected.all? do |operator, values|
+        mask = series.public_send(operator, 2)
+        mask.is_a?(Pandas::Series) && mask.to_a == values && mask.index.to_a == ["a", "b", "c"]
+      end && (series == [1, 0, 3]).to_a == [true, false, true]
+    `);
+  });
+
+  it("filters DataFrame rows with a comparison mask and compares frames by label", () => {
+    assertRuby(`
+      frame = Pandas::DataFrame.new({score: [1, 3]}, index: [:a, :b])
+      other = Pandas::DataFrame.new({score: [1, 2]}, index: [:a, :b])
+      mask = frame[:score] >= 2
+      comparison = frame > other
+      comparison.is_a?(Pandas::DataFrame) && comparison[:score].to_a == [false, true] &&
+        frame.loc[mask, :score].to_a == [3] &&
+        frame[mask].index.to_a == ["b"] &&
+        frame.equals(frame.copy).equal?(true)
+    `);
+  });
+
+  it("returns a NumPy boolean array for Index comparisons", () => {
+    assertRuby(`
+      index = Pandas::Index.new([3, 1, 4])
+      mask = index <= 3
+      mask.is_a?(Numpy::NDArray) && mask.to_a == [true, true, false]
+    `);
+  });
+
+  it("preserves pandas comparison errors for Series with mismatched labels", () => {
+    assertRuby(`
+      left = Pandas::Series.new([1], index: [:a])
+      right = Pandas::Series.new([1], index: [:b])
+      begin
+        left == right
+        false
+      rescue PyCall::PythonError => error
+        error.message.include?("ValueError") && error.message.include?("identically-labeled")
+      end
+    `);
+  });
 });
