@@ -119,7 +119,7 @@ module Pandas
     private
 
     def method_missing(name, *args, **kwargs)
-      if name.end_with?('=') && args.size == 1 && kwargs.empty?
+      if name.to_s.match?(/\A[[:alpha:]_][[:alnum:]_]*=\z/) && args.size == 1 && kwargs.empty?
         value = args.first
         Helpers.set_attribute(pandas_target, name.to_s.delete_suffix('='), Conversion.argument(value))
         return value
