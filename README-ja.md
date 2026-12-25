@@ -427,6 +427,17 @@ CSV のパスは Pyodide のファイルシステム上のパスです。
 pandas 3 の挙動に従い、行を整数位置で選ぶ `df.iloc[0, [1, 0]]` は Series を返します。
 `Pandas::VERSION` は読み込んだ Python pandas のバージョンです。
 
+`==`、`!=`、`<`、`<=`、`>`、`>=` は、左辺の pandas オブジェクトを要素ごとに比較します。
+DataFrame と Series の結果は元と同じ型です。通常の整数 Index では `Numpy::NDArray` を返します。
+DataFrame や Series 全体が等しいかを単一の真偽値で確認するには `equals` を使います。
+
+```ruby
+mask = df[:score] >= 8
+mask.to_a                      # => [false, true]
+df.loc[mask, :team].to_a        # => ["blue"]
+df.equals(df.copy)             # => true
+```
+
 ## テスト
 
 JavaScript 側:

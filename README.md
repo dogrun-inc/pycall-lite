@@ -435,6 +435,18 @@ Ruby's inclusive `..` and exclusive `...` endpoints. Following pandas 3, selecti
 a row by a single integer position in `df.iloc[0, [1, 0]]` returns a Series.
 `Pandas::VERSION` reports the loaded Python pandas version.
 
+When a pandas object is on the left, `==`, `!=`, `<`, `<=`, `>`, and `>=`
+compare element by element. A DataFrame or Series comparison returns the same
+type. Comparing a regular integer Index returns a `Numpy::NDArray`. Use `equals` for a
+single boolean indicating whether two DataFrames or Series are equal.
+
+```ruby
+mask = df[:score] >= 8
+mask.to_a                      # => [false, true]
+df.loc[mask, :team].to_a        # => ["blue"]
+df.equals(df.copy)             # => true
+```
+
 ## Tests
 
 JavaScript side:
