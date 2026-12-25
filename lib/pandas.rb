@@ -202,18 +202,37 @@ module Pandas
   end
   private_constant :Vector
 
+  module Comparisons
+    Operators = PyCall.import_module('operator')
+    private_constant :Operators
+
+    {
+      :== => :eq, :!= => :ne,
+      :< => :lt, :<= => :le,
+      :> => :gt, :>= => :ge
+    }.each do |ruby_operator, python_operator|
+      define_method(ruby_operator) do |other|
+        Operators.public_send(python_operator, self, Conversion.argument(other))
+      end
+    end
+  end
+  private_constant :Comparisons
+
   class DataFrame < Wrapper
     extend Constructor
+    include Comparisons
   end
 
   class Series < Wrapper
     extend Constructor
     include Vector
+    include Comparisons
   end
 
   class Index < Wrapper
     extend Constructor
     include Vector
+    include Comparisons
   end
 
   class MultiIndex < Index
