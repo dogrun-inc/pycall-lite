@@ -91,7 +91,13 @@ module PyCall
         end
 
         mapped_class = python_type_mapping_for(py_obj)
-        mapped_class ? mapped_class.new(py_obj) : PyCall::PyObject.new(py_obj)
+        return mapped_class.new(py_obj) if mapped_class
+
+        @python_wrappers&.each do |wrapper|
+          wrapped = wrapper.call(py_obj)
+          return wrapped if wrapped
+        end
+        PyCall::PyObject.new(py_obj)
       else
         py_obj
       end
@@ -149,6 +155,19 @@ module PyCall
   def self.register_python_type_mapping(python_type_name, ruby_class)
     @python_type_mappings ||= {}
     @python_type_mappings[python_type_name.to_s] = ruby_class
+  end
+
+  # Registers a fallback wrapper factory for Python proxies.
+  #
+  # {wrap} calls factories in registration order after built-in conversions and
+  # explicit type mappings. The first factory that returns a wrapper wins.
+  #
+  # @yield [proxy] passes a raw Pyodide PyProxy to the factory
+  # @yieldparam proxy [JS::Object] Python object to wrap
+  # @yieldreturn [PyCall::PyObject, nil] a wrapper or nil to try the next factory
+  # @return [Array<Proc>] registered wrapper factories
+  def self.register_python_wrapper(&wrapper)
+    (@python_wrappers ||= []) << wrapper
   end
 
   def self.python_type_mapping_for(obj)
@@ -368,6 +387,10 @@ module PyCall
       end
     end
 
+    # Checks whether the wrapped JavaScript object exposes the requested member.
+    # @param name [Symbol, String] method or attribute name
+    # @param include_private [Boolean] Ruby visibility flag, ignored by this check
+    # @return [Boolean] whether the property's JavaScript type is other than undefined
     def respond_to_missing?(name, include_private = false)
       @__js_obj__[name].typeof != 'undefined'
     end
