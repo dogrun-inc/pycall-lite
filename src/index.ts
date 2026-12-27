@@ -1,4 +1,4 @@
-import { pycallRb, errorRb, importRb, numpyRb, numpyNdarrayRb } from "./ruby_code.js";
+import { pycallRb, errorRb, importRb, numpyRb, numpyNdarrayRb, pandasRb } from "./ruby_code.js";
 
 // A Ruby VM's Python objects must always belong to the same interpreter.
 const vmConnections = new WeakMap<object, any>();
@@ -14,6 +14,7 @@ if (!(globalThis as any).__pycall_virtual_files__) {
 
 (globalThis as any).__pycall_virtual_files__.set("numpy", numpyRb);
 (globalThis as any).__pycall_virtual_files__.set("numpy/ndarray", numpyNdarrayRb);
+(globalThis as any).__pycall_virtual_files__.set("pandas", pandasRb);
 
 /**
  * Sets up pycall-lite on the given RubyVM instance, connecting it with the Pyodide instance.

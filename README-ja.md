@@ -395,6 +395,49 @@ Numpy.asarray([[1, 2]]).to_a               # => [[1, 2]]
 - `to_narray` が必要とするネイティブ拡張 `numo/narray` は同梱されておらず、この WebAssembly 構成では提供していません。
   依存ライブラリが読み込めない場合はエラーになります。Ruby の値への変換には `to_a` を使ってください。
 
+## pandas
+
+Pyodide の pandas パッケージを読み込むと、組み込みの `require "pandas"` で
+[pandas.rb](https://github.com/red-data-tools/pandas.rb) と同じ書き方で表を操作できます。
+
+```javascript
+await pyodide.loadPackage("pandas");
+setupPyCall(vm, pyodide);
+pyodide.FS.writeFile("/scores.csv", "team,score\nred,2\nred,4\nblue,8\n");
+vm.eval(`
+  require "pandas"
+  df = Pandas.read_csv("/scores.csv")
+  stats = df.groupby(:team)[:score].describe
+  puts stats.loc[:red, :mean]  # => 3
+`);
+```
+
+```ruby
+df = Pandas::DataFrame.new({team: ["red", "blue"], score: [2, 8]})
+df[[:score, :team]]             # => Pandas::DataFrame
+df.loc[0, :score] = 4           # 元の DataFrame を直接更新
+df.iloc[0..1, 1].to_a           # => [4, 8]
+df.index.to_a                   # => [0, 1]
+Pandas::Series.new([2, 8]).to_a  # => [2, 8]
+```
+
+CSV のパスは Pyodide のファイルシステム上のパスです。
+`loc` はラベル、`iloc` は位置で指定します。ラベル範囲は pandas と同じく終点を含みます。
+位置範囲は Ruby と同じく `..` で終点を含み、`...` で除きます。
+pandas 3 の挙動に従い、行を整数位置で選ぶ `df.iloc[0, [1, 0]]` は Series を返します。
+`Pandas::VERSION` は読み込んだ Python pandas のバージョンです。
+
+`==`、`!=`、`<`、`<=`、`>`、`>=` は、左辺の pandas オブジェクトを要素ごとに比較します。
+DataFrame と Series の結果は元と同じ型です。通常の整数 Index では `Numpy::NDArray` を返します。
+DataFrame や Series 全体が等しいかを単一の真偽値で確認するには `equals` を使います。
+
+```ruby
+mask = df[:score] >= 8
+mask.to_a                      # => [false, true]
+df.loc[mask, :team].to_a        # => ["blue"]
+df.equals(df.copy)             # => true
+```
+
 ## テスト
 
 JavaScript 側:

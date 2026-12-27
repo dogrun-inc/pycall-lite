@@ -6,6 +6,7 @@ const errorRbPath = path.resolve("lib/pycall/error.rb");
 const importRbPath = path.resolve("lib/pycall/import.rb");
 const numpyRbPath = path.resolve("lib/numpy.rb");
 const numpyNdarrayRbPath = path.resolve("lib/numpy/ndarray.rb");
+const pandasRbPath = path.resolve("lib/pandas.rb");
 const outputPath = path.resolve("src/ruby_code.ts");
 
 const pycallRb = fs.readFileSync(pycallRbPath, "utf-8");
@@ -13,6 +14,7 @@ const errorRb = fs.readFileSync(errorRbPath, "utf-8");
 const importRb = fs.readFileSync(importRbPath, "utf-8");
 const numpyRb = fs.readFileSync(numpyRbPath, "utf-8");
 const numpyNdarrayRb = fs.readFileSync(numpyNdarrayRbPath, "utf-8");
+const pandasRb = fs.readFileSync(pandasRbPath, "utf-8");
 
 // Ensure src directory exists
 if (!fs.existsSync(path.dirname(outputPath))) {
@@ -25,6 +27,7 @@ export const errorRb = ${JSON.stringify(errorRb)};
 export const importRb = ${JSON.stringify(importRb)};
 export const numpyRb = ${JSON.stringify(numpyRb)};
 export const numpyNdarrayRb = ${JSON.stringify(numpyNdarrayRb)};
+export const pandasRb = ${JSON.stringify(pandasRb)};
 `;
 
 fs.writeFileSync(outputPath, content, "utf-8");

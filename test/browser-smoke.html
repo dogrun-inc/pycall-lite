@@ -141,8 +141,8 @@
             indexURL: new URL("../node_modules/pyodide/", import.meta.url).href,
           });
 
-          log("[2/6] Loading NumPy...");
-          await pyodide.loadPackage("numpy");
+          log("[2/6] Loading NumPy and pandas...");
+          await pyodide.loadPackage(["numpy", "pandas"]);
 
           log("[3/6] Loading Ruby.wasm...");
           const { vm } = await initRubyVM();
@@ -150,6 +150,7 @@
           setupPyCall(vm, pyodide);
 
           log("[4/6] Preparing Python fixtures...");
+          pyodide.FS.writeFile("/pandas-smoke.csv", "team,score\nred,2\nred,4\nblue,8\n");
           await pyodide.runPythonAsync(`
 class Box:
     def __init__(self):
@@ -236,6 +237,14 @@ data = {"a": 1}
               numpy_error_ok = error.message.include?("IndexError")
             end
 
+            require "pandas"
+            df = Pandas.read_csv("/pandas-smoke.csv")
+            stats = df.groupby(:team)[:score].describe
+            constructed = Pandas::DataFrame.new(data: {score: [2, 4]})
+            pandas_ok = stats.is_a?(Pandas::DataFrame) && stats.loc[:red, :mean] == 3.0 &&
+              df.iloc[0..1, 1].to_a == [2, 4] &&
+              constructed.index.to_a == [0, 1] && constructed[:score].to_a == [2, 4]
+
             JS.global[:smoke_results] = {
               sin_ok: sin_ok,
               attr_ok: attr_ok,
@@ -253,7 +262,8 @@ data = {"a": 1}
               numpy_to_a_ok: numpy_to_a_ok,
               numpy_mean_ok: numpy_mean_ok,
               numpy_scalar_ok: numpy_scalar_ok,
-              numpy_error_ok: numpy_error_ok
+              numpy_error_ok: numpy_error_ok,
+              pandas_ok: pandas_ok
             }
           `);
 
@@ -262,6 +272,7 @@ data = {"a": 1}
           log(`Core API: sin=${r?.sin_ok}, attr=${r?.attr_ok}, index=${r?.index_ok}, pyimport=${r?.pyimport_ok}, alias=${r?.pyimport_alias_ok}, pyfrom=${r?.pyfrom_ok}`);
           log(`Type conversion: array_access=${r?.array_access_ok}, dict_access=${r?.dict_access_ok}, bool=${r?.bool_conversion_ok}, nil=${r?.nil_conversion_ok}, primitive=${r?.primitive_ok}, proc=${r?.proc_wrap_ok}`);
           log(`NumPy: indexing=${r?.numpy_index_ok}, to_a=${r?.numpy_to_a_ok}, mean=${r?.numpy_mean_ok}, scalars=${r?.numpy_scalar_ok}, errors=${r?.numpy_error_ok}`);
+          log(`pandas: CSV, constructor, indexing, to_a, GroupBy=${r?.pandas_ok}`);
 
           const passed =
             r?.sin_ok &&
@@ -280,12 +291,13 @@ data = {"a": 1}
             r?.numpy_to_a_ok &&
             r?.numpy_mean_ok &&
             r?.numpy_scalar_ok &&
-            r?.numpy_error_ok;
+            r?.numpy_error_ok &&
+            r?.pandas_ok;
           if (!passed) {
             throw new Error("One or more smoke checks failed.");
           }
 
-          $summary.textContent = "PASS: Core APIs, type conversion, and NumPy checks completed successfully.";
+          $summary.textContent = "PASS: Core APIs, type conversion, NumPy, and pandas checks completed successfully.";
           $summary.className = "ok";
         } catch (err) {
           log(`ERROR: ${err?.stack || err}`);
