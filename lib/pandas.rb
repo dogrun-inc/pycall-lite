@@ -34,12 +34,14 @@ module Pandas
     from pandas.api.typing import DataFrameGroupBy, SeriesGroupBy
 
     sample = pd.Series(dtype=object)
+    option_namespace_type = type(pd.options)
     wrapper_types = (
         (pd.DataFrame, "DataFrame"), (pd.Series, "Series"),
         (pd.MultiIndex, "MultiIndex"), (pd.DatetimeIndex, "DatetimeIndex"),
         (pd.Index, "Index"),
         (type(sample.loc), "LocIndexer"), (type(sample.iloc), "IlocIndexer"),
         (DataFrameGroupBy, "DataFrameGroupBy"), (SeriesGroupBy, "SeriesGroupBy"),
+        (option_namespace_type, "Options"),
     )
     del sample
 
@@ -52,7 +54,8 @@ module Pandas
 
         def invoke(self, obj, name, /, *args, **kwargs):
             attr = getattr(obj, name)
-            if args or kwargs or isroutine(attr):
+            # Settings such as display.float_format can store a callable.
+            if args or kwargs or (not isinstance(obj, option_namespace_type) and isroutine(attr)):
                 return attr(*args, **kwargs)
             return attr
 
@@ -184,6 +187,14 @@ module Pandas
   private_constant :Dispatch
 
   extend Dispatch
+
+  # Returns the root namespace for the active Python pandas settings.
+  # @return [Pandas::Options]
+  # @example Set the row limit for display
+  #   Pandas.options.display.max_rows = 20
+  def self.options
+    @options ||= Helpers.invoke(Backend, 'options')
+  end
 
   # Returns the Python module used for calls on {Pandas}.
   # @return [PyCall::PyObject]
@@ -402,6 +413,19 @@ module Pandas
 
   # A grouped Series that supports aggregation and other pandas operations.
   class SeriesGroupBy < Wrapper
+  end
+
+  # Reads and writes settings in a pandas option namespace.
+  #
+  # Nested namespaces such as `display` and `display.html` expose their options
+  # as Ruby attributes. pandas validates assignments and stores the settings
+  # in the active Pyodide interpreter.
+  class Options < Wrapper
+    # Returns the pandas display namespace, overriding Ruby's Kernel#display.
+    # @return [Pandas::Options]
+    def display
+      Helpers.invoke(self, 'display')
+    end
   end
 
   PyCall.register_python_wrapper do |proxy|
