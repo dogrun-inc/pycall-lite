@@ -447,6 +447,18 @@ df.loc[mask, :team].to_a        # => ["blue"]
 df.equals(df.copy)             # => true
 ```
 
+### pandas settings
+
+Use `Pandas.options` to read and write settings such as `display.max_rows`.
+Changes apply to pandas within the same Pyodide interpreter.
+
+```ruby
+Pandas.options.display.max_rows = 20
+Pandas.get_option("display.max_rows")       # => 20
+Pandas.set_option("display.max_rows", nil)  # Remove the display row limit
+Pandas.reset_option("display.max_rows")     # Restore the pandas default
+```
+
 ## Tests
 
 JavaScript side:

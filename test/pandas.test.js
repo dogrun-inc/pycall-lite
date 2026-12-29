@@ -22,6 +22,70 @@ describe("pandas Ruby interface", () => {
     assert.equal(vm.eval(code).toString(), "true");
   }
 
+  it("reads and writes pandas options and applies display settings to DataFrame output", () => {
+    assertRuby(`
+      options = Pandas.options
+      display = options.display
+      frame = Pandas::DataFrame.new({score: [1, 2, 3, 4]})
+      original = display.max_rows
+
+      begin
+        display.max_rows = 2
+        truncated = Pandas.get_option("display.max_rows") == 2 && frame.to_s.include?("...")
+
+        Pandas.set_option("display.max_rows", nil)
+        unlimited = display.max_rows.nil? && !frame.to_s.include?("...")
+
+        Pandas.reset_option("display.max_rows")
+        options.equal?(Pandas.options) && display.respond_to?(:max_rows=) &&
+          truncated && unlimited && display.max_rows.is_a?(Integer) && frame.shape[0] == 4
+      ensure
+        display.max_rows = original
+      end
+    `);
+  });
+
+  it("reads deeply nested options and preserves callable option values", () => {
+    assertRuby(`
+      display = Pandas.options.display
+      html = display.html
+      original_border = html.border
+      original_format = display.float_format
+
+      begin
+        html.border = original_border + 1
+        display.float_format = PyCall.import_module("math").floor
+        Pandas.get_option("display.html.border") == original_border + 1 &&
+          display.float_format.call(2.5) == 2
+      ensure
+        html.border = original_border
+        display.float_format = original_format
+      end
+    `);
+  });
+
+  it("surfaces pandas validation errors without changing the option", () => {
+    assertRuby(`
+      display = Pandas.options.display
+      previous = display.max_rows
+      invalid_value = begin
+        display.max_rows = "invalid"
+        false
+      rescue PyCall::PythonError => error
+        error.message.include?("ValueError")
+      end
+
+      unknown_option = begin
+        display.unknown_setting = 2
+        false
+      rescue PyCall::PythonError => error
+        error.message.include?("OptionError")
+      end
+
+      invalid_value && unknown_option && display.max_rows == previous
+    `);
+  });
+
   it("loads CSV with keyword arguments and returns typed GroupBy and aggregation results", () => {
     assertRuby(`
       df = Pandas.read_csv("/pandas-test.csv", usecols: [:team, :score])

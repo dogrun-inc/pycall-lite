@@ -438,6 +438,18 @@ df.loc[mask, :team].to_a        # => ["blue"]
 df.equals(df.copy)             # => true
 ```
 
+### pandas の設定
+
+`Pandas.options` から、`display.max_rows` などの設定を読み書きできます。
+変更は同じ Pyodide インタープリター内の pandas に反映されます。
+
+```ruby
+Pandas.options.display.max_rows = 20
+Pandas.get_option("display.max_rows")       # => 20
+Pandas.set_option("display.max_rows", nil)  # 表示行数の上限を解除
+Pandas.reset_option("display.max_rows")     # pandas の既定値に戻す
+```
+
 ## テスト
 
 JavaScript 側:
